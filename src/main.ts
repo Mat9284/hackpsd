@@ -1,4 +1,5 @@
 import { promises as fs } from 'fs';
+import * as fsSync from 'fs';
 import { readPsd, writePsd, Psd, Layer, BlendMode, initializeCanvas } from 'ag-psd';
 import * as path from 'path';
 import { createCanvas, loadImage, Canvas } from 'canvas';
@@ -58,87 +59,87 @@ function findInputLayerAndItsSmartObjects(layers: SmartObjectLayer[] | undefined
 }
 
 function printDetailedLayerInfo(layer: SmartObjectLayer) {
-    console.log('\nDetailed Layer Information:');
-    console.log('Basic Properties:');
-    console.log('- Name:', layer.name || 'Unnamed');
-    console.log('- Position:', `top: ${layer.top}, left: ${layer.left}, bottom: ${layer.bottom}, right: ${layer.right}`);
-    console.log('- Dimensions:', `${layer.width}x${layer.height}`);
-    console.log('- Blend Mode:', layer.blendMode);
-    console.log('- Opacity:', layer.opacity);
-    console.log('- Is Hidden:', layer.hidden);
-    console.log('- Is Clipping Mask:', layer.clipping);
+    console.error('\nDetailed Layer Information:');
+    console.error('Basic Properties:');
+    console.error('- Name:', layer.name || 'Unnamed');
+    console.error('- Position:', `top: ${layer.top}, left: ${layer.left}, bottom: ${layer.bottom}, right: ${layer.right}`);
+    console.error('- Dimensions:', `${layer.width}x${layer.height}`);
+    console.error('- Blend Mode:', layer.blendMode);
+    console.error('- Opacity:', layer.opacity);
+    console.error('- Is Hidden:', layer.hidden);
+    console.error('- Is Clipping Mask:', layer.clipping);
 
     if (layer.mask) {
-        console.log('\nMask Information:');
-        console.log(JSON.stringify(layer.mask, null, 2));
+        console.error('\nMask Information:');
+        console.error(JSON.stringify(layer.mask, null, 2));
     }
 
     if (layer.vectorMask) {
-        console.log('\nVector Mask Information:');
-        console.log(JSON.stringify(layer.vectorMask, null, 2));
+        console.error('\nVector Mask Information:');
+        console.error(JSON.stringify(layer.vectorMask, null, 2));
     }
 
     if (layer.effects) {
-        console.log('\nLayer Effects:');
-        console.log(JSON.stringify(layer.effects, null, 2));
+        console.error('\nLayer Effects:');
+        console.error(JSON.stringify(layer.effects, null, 2));
     }
 
     if (layer.placedLayer) {
-        console.log('\nSmart Object Information:');
+        console.error('\nSmart Object Information:');
         const pl = layer.placedLayer;
-        console.log('- ID:', pl.id);
-        console.log('- Placed ID:', pl.placed);
-        console.log('- Type:', pl.type);
-        console.log('- Dimensions:', `${pl.width}x${pl.height}`);
-        console.log('- Resolution:', `${pl.resolution.value} ${pl.resolution.units}`);
+        console.error('- ID:', pl.id);
+        console.error('- Placed ID:', pl.placed);
+        console.error('- Type:', pl.type);
+        console.error('- Dimensions:', `${pl.width}x${pl.height}`);
+        console.error('- Resolution:', `${pl.resolution.value} ${pl.resolution.units}`);
         
         if (pl.transform) {
-            console.log('\nTransform Matrix:');
-            console.log('- Raw Values:', pl.transform);
+            console.error('\nTransform Matrix:');
+            console.error('- Raw Values:', pl.transform);
             // Calculate scale and rotation if needed
             const scaleX = Math.sqrt(pl.transform[0] * pl.transform[0] + pl.transform[1] * pl.transform[1]);
             const scaleY = Math.sqrt(pl.transform[2] * pl.transform[2] + pl.transform[3] * pl.transform[3]);
-            console.log('- Approximate Scale:', `X: ${scaleX.toFixed(2)}%, Y: ${scaleY.toFixed(2)}%`);
+            console.error('- Approximate Scale:', `X: ${scaleX.toFixed(2)}%, Y: ${scaleY.toFixed(2)}%`);
         }
 
         if (pl.nonAffineTransform) {
-            console.log('\nNon-Affine Transform:');
-            console.log(pl.nonAffineTransform);
+            console.error('\nNon-Affine Transform:');
+            console.error(pl.nonAffineTransform);
         }
 
         if (pl.warp) {
-            console.log('\nWarp Information:');
-            console.log('- Style:', pl.warp.style);
-            console.log('- Value:', pl.warp.value);
-            console.log('- Perspective:', pl.warp.perspective);
-            console.log('- Bounds:', JSON.stringify(pl.warp.bounds, null, 2));
+            console.error('\nWarp Information:');
+            console.error('- Style:', pl.warp.style);
+            console.error('- Value:', pl.warp.value);
+            console.error('- Perspective:', pl.warp.perspective);
+            console.error('- Bounds:', JSON.stringify(pl.warp.bounds, null, 2));
         }
     }
 }
 
 async function extractLinkedFiles(psd: Psd & { linkedFiles?: LinkedFile[] }) {
     if (!psd.linkedFiles || psd.linkedFiles.length === 0) {
-        console.log('No linked files found in the PSD');
+        console.error('No linked files found in the PSD');
         return;
     }
 
-    console.log(`\nFound ${psd.linkedFiles.length} linked files in PSD:`);
+    console.error(`\nFound ${psd.linkedFiles.length} linked files in PSD:`);
     
     // Create a directory for the extracted files if it doesn't exist
     const extractDir = 'extracted_files';
     try {
         await fs.mkdir(extractDir, { recursive: true });
     } catch (err) {
-        console.log('Directory already exists');
+        console.error('Directory already exists');
     }
 
     // Extract each linked file
     for (const file of psd.linkedFiles) {
-        console.log(`\nProcessing linked file:`);
-        console.log('- ID:', file.id);
-        console.log('- Name:', file.name);
-        console.log('- Type:', file.type);
-        console.log('- Has Data:', file.data ? 'Yes' : 'No');
+        console.error(`\nProcessing linked file:`);
+        console.error('- ID:', file.id);
+        console.error('- Name:', file.name);
+        console.error('- Type:', file.type);
+        console.error('- Has Data:', file.data ? 'Yes' : 'No');
 
         if (file.data) {
             // Create a safe filename from the original name or ID
@@ -163,14 +164,14 @@ async function extractLinkedFiles(psd: Psd & { linkedFiles?: LinkedFile[] }) {
 
             const outputPath = path.join(extractDir, filename);
             await fs.writeFile(outputPath, file.data);
-            console.log('Saved file to:', outputPath);
+            console.error('Saved file to:', outputPath);
         }
     }
 }
 
 async function analyzePsbFile(filePath: string) {
     try {
-        console.log(`\nAnalyzing PSB file: ${filePath}`);
+        console.error(`\nAnalyzing PSB file: ${filePath}`);
         const psbBuffer = await fs.readFile(filePath);
         
         // Try to read it as a PSD/PSB file
@@ -182,58 +183,58 @@ async function analyzePsbFile(filePath: string) {
             useImageData: true
         });
 
-        console.log('\nPSB File Information:');
-        console.log('- Dimensions:', `${psb.width}x${psb.height}`);
-        console.log('- Number of layers:', psb.children?.length ?? 0);
-        console.log('- Color Mode:', psb.colorMode);
-        console.log('- Bit Depth:', psb.bitsPerChannel);
+        console.error('\nPSB File Information:');
+        console.error('- Dimensions:', `${psb.width}x${psb.height}`);
+        console.error('- Number of layers:', psb.children?.length ?? 0);
+        console.error('- Color Mode:', psb.colorMode);
+        console.error('- Bit Depth:', psb.bitsPerChannel);
         
         if (psb.children && psb.children.length > 0) {
-            console.log('\nLayer Structure:');
+            console.error('\nLayer Structure:');
             psb.children.forEach((layer: any, index: number) => {
-                console.log(`\nLayer ${index + 1}:`);
-                console.log('- Name:', layer.name || 'Unnamed');
-                console.log('- Type:', layer.type || 'normal');
-                console.log('- Blend Mode:', layer.blendMode);
-                console.log('- Opacity:', layer.opacity);
-                console.log('- Visible:', !layer.hidden);
+                console.error(`\nLayer ${index + 1}:`);
+                console.error('- Name:', layer.name || 'Unnamed');
+                console.error('- Type:', layer.type || 'normal');
+                console.error('- Blend Mode:', layer.blendMode);
+                console.error('- Opacity:', layer.opacity);
+                console.error('- Visible:', !layer.hidden);
                 if (layer.width && layer.height) {
-                    console.log('- Dimensions:', `${layer.width}x${layer.height}`);
+                    console.error('- Dimensions:', `${layer.width}x${layer.height}`);
                 }
                 if (layer.mask) {
-                    console.log('- Has Layer Mask: Yes');
+                    console.error('- Has Layer Mask: Yes');
                 }
                 if (layer.vectorMask) {
-                    console.log('- Has Vector Mask: Yes');
+                    console.error('- Has Vector Mask: Yes');
                 }
                 if (layer.effects) {
-                    console.log('- Has Layer Effects: Yes');
-                    console.log('  Effects:', Object.keys(layer.effects).join(', '));
+                    console.error('- Has Layer Effects: Yes');
+                    console.error('  Effects:', Object.keys(layer.effects).join(', '));
                 }
                 if (layer.adjustments) {
-                    console.log('- Has Adjustments: Yes');
-                    console.log('  Adjustments:', Object.keys(layer.adjustments).join(', '));
+                    console.error('- Has Adjustments: Yes');
+                    console.error('  Adjustments:', Object.keys(layer.adjustments).join(', '));
                 }
             });
         }
 
         if (psb.linkedFiles && psb.linkedFiles.length > 0) {
-            console.log('\nLinked Files:');
+            console.error('\nLinked Files:');
             // Create a subdirectory for files extracted from this PSB
             const psbName = path.basename(filePath, '.psb');
             const extractDir = path.join('extracted_files', psbName + '_contents');
             try {
                 await fs.mkdir(extractDir, { recursive: true });
             } catch (err) {
-                console.log('Directory already exists');
+                console.error('Directory already exists');
             }
 
             for (const file of psb.linkedFiles) {
-                console.log(`\nLinked File:`);
-                console.log('- ID:', file.id);
-                console.log('- Name:', file.name);
-                console.log('- Type:', file.type);
-                console.log('- Has Data:', file.data ? 'Yes' : 'No');
+                console.error(`\nLinked File:`);
+                console.error('- ID:', file.id);
+                console.error('- Name:', file.name);
+                console.error('- Type:', file.type);
+                console.error('- Has Data:', file.data ? 'Yes' : 'No');
 
                 if (file.data) {
                     // Create a safe filename
@@ -256,7 +257,7 @@ async function analyzePsbFile(filePath: string) {
 
                     const outputPath = path.join(extractDir, filename);
                     await fs.writeFile(outputPath, file.data);
-                    console.log('Saved embedded file to:', outputPath);
+                    console.error('Saved embedded file to:', outputPath);
                 }
             }
         }
@@ -271,9 +272,9 @@ async function analyzePsbFile(filePath: string) {
 
 async function createNewPsbWithImage(templatePsbPath: string, newImagePath: string, outputPath: string) {
     try {
-        console.log('\nCreating new PSB file...');
-        console.log('Template PSB:', templatePsbPath);
-        console.log('New Image:', newImagePath);
+        console.error('\nCreating new PSB file...');
+        console.error('Template PSB:', templatePsbPath);
+        console.error('New Image:', newImagePath);
         
         // Read the template PSB
         const psbBuffer = await fs.readFile(templatePsbPath);
@@ -309,11 +310,11 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
                 id: originalLinkedFile.id,
             }];
 
-            console.log('\nUpdated linked file:');
-            console.log('- Original name:', originalLinkedFile.name);
-            console.log('- New name:', templatePsb.linkedFiles[0].name);
-            console.log('- New type:', templatePsb.linkedFiles[0].type);
-            console.log('- ID:', templatePsb.linkedFiles[0].id);
+            console.error('\nUpdated linked file:');
+            console.error('- Original name:', originalLinkedFile.name);
+            console.error('- New name:', templatePsb.linkedFiles[0].name);
+            console.error('- New type:', templatePsb.linkedFiles[0].type);
+            console.error('- ID:', templatePsb.linkedFiles[0].id);
         }
 
         // Update layer data
@@ -321,7 +322,7 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
             // Process each layer
             for (const layer of templatePsb.children) {
                 // Draw this layer onto the composite canvas
-                console.log(layer);
+                console.error(layer);
                 if(layer.name === 'not now of course') {
                     layer.canvas = newCanvas;
                     compositeCtx.drawImage(newImage, 0, 0, templatePsb.width, templatePsb.height);
@@ -341,7 +342,7 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
         templatePsb.canvas = compositeCanvas;
 
         // Write the new PSB file
-        console.log('\nWriting new PSB file...');
+        console.error('\nWriting new PSB file...');
         const psbData = writePsd(templatePsb, {
             generateThumbnail: true,
             noBackground: true,
@@ -350,7 +351,7 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
         });
         await fs.writeFile(outputPath, Buffer.from(psbData));
         
-        console.log('Successfully created new PSB file:', outputPath);
+        console.error('Successfully created new PSB file:', outputPath);
 
     } catch (error) {
         console.error('Error creating new PSB file:', error);
@@ -361,12 +362,8 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
     }
 }
 
-async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newPsbPath: string, outputPath: string) {
+export async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newImagePath: string, outputPngPath: string) {
     try {
-        console.log('\nCreating new PSD file with updated PSB...');
-        console.log('Original PSD:', originalPsdPath);
-        console.log('New PSB:', newPsbPath);
-        
         // Read the original PSD
         const psdBuffer = await fs.readFile(originalPsdPath);
         const psd = readPsd(psdBuffer, {
@@ -375,58 +372,13 @@ async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newPsbPath: s
             skipThumbnail: true,
         });
 
-        // Read the new PSB
-        const psbBuffer = await fs.readFile(newPsbPath);
-        const psb = readPsd(psbBuffer, {
-            skipLayerImageData: false,
-            skipCompositeImageData: false,
-            skipThumbnail: false,
-        });
-
-        // Update the linked file data
-        if (psd.linkedFiles && psd.linkedFiles.length > 0) {
-            // Find the PSB linked file and update its data
-            for (let file of psd.linkedFiles) {
-                if (file.type === '8BPB' || file.name?.endsWith('.psb')) {
-                    file.data = psbBuffer;
-                    console.log('Updated PSB linked file:', file.name);
-                }
-            }
+         // Get a composite canvas for the entire PSD
+        const compositeCanvas = psd.canvas;
+        if(!compositeCanvas) {
+            throw new Error("missing composite image data");
         }
-
-        for (const layer of psd.children ?? []) {
-            async function outputLayer(layer: Layer, psb: Psd) {
-                // Save the canvas to a file
-                const fs = require('fs');
-                const out = fs.createWriteStream(`./${layer.name}.png`);
-                const stream = (layer.canvas as unknown as { createPNGStream: () => ReadableStream; }).createPNGStream();
-                await pipeline(stream, out, () => {
-                    console.log('The PNG file was created.');
-                });
-            }
-
-            console.log('layer', layer);
-            if(layer.children) {
-                for (const child of layer.children) {
-                    await outputLayer(child, psb);
-                }
-            }
-            if(layer.canvas) {
-                await outputLayer(layer, psb);
-                // const canvasBuffer = layer.canvas.('image/png');
-                // await fs.writeFile('input_layer.png', canvasBuffer);
-                // console.log('Saved INPUT layer canvas to input_layer.png');
-            }
-        }
-
-         // Create a composite canvas for the entire PSB
-        const compositeCanvas = createCanvas(psd.width, psd.height) as unknown as HTMLCanvasElement;
         const compositeCtx = compositeCanvas.getContext('2d')!;  // We know this won't be null
-        // Load and draw the image onto the composite canvas
-        const image = await loadImage('1.png') as unknown as HTMLImageElement;
-        compositeCtx.drawImage(image, 0, 0, psd.width, psd.height);
-        psd.canvas = compositeCanvas;
-
+        
             // Update layer data
         if (psd.children) {
             function drawLayer(layer: Layer, compositeCtx: CanvasRenderingContext2D) {
@@ -435,53 +387,34 @@ async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newPsbPath: s
                 }
                 if (layer.placedLayer && layer.placedLayer.transform) {
                     drawPlacedLayerAffine(compositeCtx, layer);
-                } else {
-                    // fallback to layer.left/top or other logic
-                    compositeCtx.drawImage(layer.canvas, layer.left || 0, layer.top || 0);
                 }
             }
             // Process each layer
             for (const layer of psd.children) {
                 // Draw this layer onto the composite canvas
                 if(layer.name === 'INPUT') {
-                    console.log('got canvas');
-                    layer.canvas = psb.canvas;
+                    console.error('got canvas');
+                    // read in the new image here
+                    if(!layer.canvas) {
+                        throw new Error("input layer has no canvas")
+                    }
+                    const newCanvas = new Canvas(layer.canvas.width, layer.canvas.height);
+                    const newContext = newCanvas.getContext("2d");
+                    const image = await loadImage(newImagePath);
+                    newContext.drawImage(image, 0, 0, layer.canvas.width, layer.canvas.height);
+                    layer.canvas = newCanvas as unknown as HTMLCanvasElement;
                     drawLayer(layer, compositeCtx);
                 }
-                // if(layer.children) {
-                //     for (const child of layer.children) {
-                //         drawLayer(child, compositeCtx);
-                //     }
-                // }
-                // if(layer.canvas) {
-                //     drawLayer(layer, compositeCtx);
-                // }
             }
         }
 
-        // Update the PSB's composite image data
-        psd.canvas = compositeCanvas;
-
         // write the canvas to png
-        
-        const out = (require('fs')).createWriteStream(`./output.png`);
-        const stream = (psd.canvas as unknown as { createPNGStream: () => ReadableStream; }).createPNGStream();
+        const out = fsSync.createWriteStream(outputPngPath);
+        const stream = (compositeCanvas as unknown as { createPNGStream: () => ReadableStream; }).createPNGStream();
         await pipeline(stream, out, () => {
-            console.log('The PNG file was created.');
+            console.error('The PNG file was created.');
         });
         
-
-        // Write the new PSD file
-        console.log('\nWriting new PSD file...');
-        const psdData = writePsd(psd, {
-            generateThumbnail: true,
-            noBackground: false,
-            invalidateTextLayers: false,
-            psb: false, // We're writing a PSD this time
-        });
-        await fs.writeFile(outputPath, Buffer.from(psdData));
-        
-        console.log('Successfully created new PSD file:', outputPath);
 
         // // now we're going to read in the new psd file and remove the composite image data
         // const psdBuffer2 = await fs.readFile(outputPath);
@@ -511,42 +444,13 @@ async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newPsbPath: s
 
 
 
-async function main() {
+async function main(frameId: number=1, replacementImagePath: string="/Users/andy/repos/hackpsd/inputs/defender.png", outputImagePath: string="/Users/andy/repos/hackpsd/outputs") {
     try {
-        // First extract all files
-        const psdBuffer = await fs.readFile('1.psd');
-        const psd: Psd & { linkedFiles?: LinkedFile[] } = readPsd(psdBuffer, { 
-            skipLayerImageData: true,
-            skipCompositeImageData: true,
-            skipThumbnail: true,
-            logMissingFeatures: true,
-            useImageData: true,
-        });
-        await extractLinkedFiles(psd);
-
-        // Then analyze the original PSB file
-        const psbPath = path.join('extracted_files', '____1.psb');
-        console.log('\n=== Analyzing Original PSB ===');
-        await analyzePsbFile(psbPath);
-
-        // Create a new PSB with the specified image
-        const newPsbPath = path.join('extracted_files', '____1.new.psb');
-        await createNewPsbWithImage(
-            psbPath,
-            '/Users/andy/repos/hackpsd/defender.jpg',
-            newPsbPath
-        );
-
-        // Analyze the new PSB file
-        console.log('\n=== Analyzing New PSB ===');
-        await analyzePsbFile(newPsbPath);
-
-        // Create a new PSD with the updated PSB
-        console.log('\n=== Creating New PSD with Updated PSB ===');
+        console.error('\n=== Creating New PNG with Updated Image ===');
         await createNewPsdWithUpdatedPsb(
-            '1.psd',
-            newPsbPath,
-            '1.new.psd'
+            `frames/${frameId}.psd`,
+            replacementImagePath,
+            `${outputImagePath}/${Date.now()}.png`
         );
 
     } catch (error) {
@@ -600,4 +504,4 @@ function drawPlacedLayerAffine(ctx: CanvasRenderingContext2D, layer: SmartObject
     ctx.restore();
 }
 
-main().catch(console.error);
+// main().catch(console.error);

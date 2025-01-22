@@ -42,3 +42,4 @@ coverage/
 .yarn-integrity
 
 extracted_files/
+outputs/
