@@ -2,7 +2,7 @@
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { ListResourcesRequestSchema, ReadResourceRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ListResourcesRequestSchema, ReadResourceRequestSchema, CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createNewPsdWithUpdatedPsb } from './main.js';
 
 interface UpdatePsdParams {
@@ -16,38 +16,48 @@ const server = new Server({
   version: "0.1.0",
 }, {
   capabilities: {
-    resources: {},
-    tools: {
-      "updatePsd": {
-        description: "Updates a PSD file with a new image and outputs a PNG",
-        parameters: {
-          type: "object",
-          properties: {
-            originalPsdPath: {
-              type: "string",
-              description: "Path to the original PSD file"
-            },
-            newImagePath: {
-              type: "string",
-              description: "Path to the new image to insert"
-            },
-            outputPngPath: {
-              type: "string",
-              description: "Path where the output PNG should be saved"
-            }
-          },
-          required: ["originalPsdPath", "newImagePath", "outputPngPath"]
-        }
+    tools: {},
+  },
+});
+
+// Define the updatePsd tool schema
+const updatePsdToolSchema = {
+  name: "create-framed-image",
+  description: "Creates a framed image from an input image file and outputs a PNG",
+  inputSchema: {
+    type: "object",
+    properties: {
+      frameId: {
+        type: "string",
+        description: "Frame ID to use for the framed image. Set to 1 if you want to use the default frame."
+      },
+      newImagePath: {
+        type: "string",
+        description: "Path to the new image to insert"
+      },
+      outputPngPath: {
+        type: "string",
+        description: "Path where the output PNG should be saved"
       }
     },
-  },
+    required: ["frameId", "newImagePath", "outputPngPath"]
+  
+  }
+};
+
+// Handle tool listing
+server.setRequestHandler(ListToolsRequestSchema, async () => {
+  console.error("ListToolsRequestSchema");
+  return {
+    tools: [ updatePsdToolSchema ]
+  };
 });
 
 function isUpdatePsdParams(params: unknown): params is UpdatePsdParams {
   if (typeof params !== 'object' || params === null) return false;
   const p = params as Record<string, unknown>;
   return (
-    typeof p.originalPsdPath === 'string' &&
+    typeof p.frameId === 'string' &&
     typeof p.newImagePath === 'string' &&
     typeof p.outputPngPath === 'string'
   );
@@ -64,7 +74,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
     try {
       await createNewPsdWithUpdatedPsb(
-        params.originalPsdPath,
+        `./frames/${params.frameId}.psd`,
         params.newImagePath,
         params.outputPngPath
       );
@@ -88,15 +98,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 });
 
 // Required resource handlers
-server.setRequestHandler(ListResourcesRequestSchema, async () => {
-  return { resources: [] };
-});
+// server.setRequestHandler(ListResourcesRequestSchema, async () => {
+//   return { resources: [] };
+// });
 
-server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-  throw new Error(`Unknown resource: ${request.params.uri}`);
-});
+// server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
+//   throw new Error(`Unknown resource: ${request.params.uri}`);
+// });
 
 // Start the server
 const transport = new StdioServerTransport();
 await server.connect(transport);
-console.error("Server started");
+console.error("StdioServerTransport started");
