@@ -1,0 +1,22 @@
+{
+  "name": "hackpsd",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "ag-psd": "^23.1.0",
+    "canvas": "^3.0.1",
+    "cursor-tools": "^0.0.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "cursor-tools": "latest",
+    "typescript": "^5.7.3"
+  }
+}
