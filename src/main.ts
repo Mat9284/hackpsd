@@ -2,8 +2,12 @@ import { promises as fs } from 'fs';
 import * as fsSync from 'fs';
 import { readPsd, writePsd, Psd, Layer, BlendMode, initializeCanvas } from 'ag-psd';
 import * as path from 'path';
+import * as os from 'os';
 import { createCanvas, loadImage, Canvas } from 'canvas';
 import { pipeline } from 'stream';
+import gm from 'gm';
+
+const magick = gm.subClass({ imageMagick: '7+' });
 
 // Initialize canvas with proper canvas creation function
 initializeCanvas((w: number, h: number) => {
@@ -45,7 +49,7 @@ function findInputLayerAndItsSmartObjects(layers: SmartObjectLayer[] | undefined
     if (!layers) return [];
     
     for (const layer of layers) {
-        if (layer.name === 'INPUT') {
+        if (layer.name === 'INPUT'|| layer.name === 'Change Poster') {
             return [layer];
         }
         // Recursively search in children
@@ -58,7 +62,7 @@ function findInputLayerAndItsSmartObjects(layers: SmartObjectLayer[] | undefined
     return [];
 }
 
-function printDetailedLayerInfo(layer: SmartObjectLayer) {
+export function printDetailedLayerInfo(layer: SmartObjectLayer) {
     console.error('\nDetailed Layer Information:');
     console.error('Basic Properties:');
     console.error('- Name:', layer.name || 'Unnamed');
@@ -317,26 +321,26 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
             console.error('- ID:', templatePsb.linkedFiles[0].id);
         }
 
-        // Update layer data
-        if (templatePsb.children && templatePsb.children.length > 0) {
-            // Process each layer
-            for (const layer of templatePsb.children) {
-                // Draw this layer onto the composite canvas
-                console.error(layer);
-                if(layer.name === 'not now of course') {
-                    layer.canvas = newCanvas;
-                    compositeCtx.drawImage(newImage, 0, 0, templatePsb.width, templatePsb.height);
-                } else {
-                    if(layer.canvas) {
-                        if (layer.left != null && layer.top != null) {
-                            compositeCtx.drawImage(layer.canvas, layer.left, layer.top);
-                        } else {
-                            compositeCtx.drawImage(layer.canvas, 0, 0);
-                        }
-                    }
-                }
-            }
-        }
+        // // Update layer data
+        // if (templatePsb.children && templatePsb.children.length > 0) {
+        //     // Process each layer
+        //     for (const layer of templatePsb.children) {
+        //         // Draw this layer onto the composite canvas
+        //         console.error(layer);
+        //         if(layer.name === 'not now of course') {
+        //             layer.canvas = newCanvas;
+        //             compositeCtx.drawImage(newImage, 0, 0, templatePsb.width, templatePsb.height);
+        //         } else {
+        //             if(layer.canvas) {
+        //                 if (layer.left != null && layer.top != null) {
+        //                     compositeCtx.drawImage(layer.canvas, layer.left, layer.top);
+        //                 } else {
+        //                     compositeCtx.drawImage(layer.canvas, 0, 0);
+        //                 }
+        //             }
+        //         }
+        //     }
+        // }
 
         // Update the PSB's composite image data
         templatePsb.canvas = compositeCanvas;
@@ -362,7 +366,7 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
     }
 }
 
-export async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newImagePath: string, outputPngPath: string) {
+export async function createNewPngWithUpdatedImage(originalPsdPath: string, newImagePath: string, outputPngPath: string) {
     try {
         // Read the original PSD
         const psdBuffer = await fs.readFile(originalPsdPath);
@@ -381,18 +385,25 @@ export async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newIma
         
             // Update layer data
         if (psd.children) {
-            function drawLayer(layer: Layer, compositeCtx: CanvasRenderingContext2D) {
+            async function drawLayer(layer: Layer, compositeCtx: CanvasRenderingContext2D) {
                 if(!layer.canvas) {
                     return;
                 }
                 if (layer.placedLayer && layer.placedLayer.transform) {
+                    console.error('drawing placed layer');
                     drawPlacedLayerAffine(compositeCtx, layer);
+                    await performNonAffineTransform(psd, layer, {
+                        inputImagePath: newImagePath,
+                        outputPath: outputPngPath,
+                        borderWidth: 90,
+                        borderHeight: 90
+                    });
                 }
             }
             // Process each layer
             for (const layer of psd.children) {
                 // Draw this layer onto the composite canvas
-                if(layer.name === 'INPUT') {
+                if(layer.name === 'INPUT' || layer.name === 'Change Poster') {
                     console.error('got canvas');
                     // read in the new image here
                     if(!layer.canvas) {
@@ -402,18 +413,18 @@ export async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newIma
                     const newContext = newCanvas.getContext("2d");
                     const image = await loadImage(newImagePath);
                     newContext.drawImage(image, 0, 0, layer.canvas.width, layer.canvas.height);
-                    layer.canvas = newCanvas as unknown as HTMLCanvasElement;
-                    drawLayer(layer, compositeCtx);
+                    // layer.canvas = newCanvas as unknown as HTMLCanvasElement;
+                    await drawLayer(layer, compositeCtx);
                 }
             }
         }
 
         // write the canvas to png
-        const out = fsSync.createWriteStream(outputPngPath);
-        const stream = (compositeCanvas as unknown as { createPNGStream: () => ReadableStream; }).createPNGStream();
-        await pipeline(stream, out, () => {
-            console.error('The PNG file was created.');
-        });
+        // const out = fsSync.createWriteStream(outputPngPath.replace('.png', '-old.png'));
+        // const stream = (compositeCanvas as unknown as { createPNGStream: () => ReadableStream; }).createPNGStream();
+        // await pipeline(stream, out, () => {
+        //     console.error('The PNG file was created.');
+        // });
         
 
         // // now we're going to read in the new psd file and remove the composite image data
@@ -447,7 +458,7 @@ export async function createNewPsdWithUpdatedPsb(originalPsdPath: string, newIma
 async function main(frameId: number=1, replacementImagePath: string="/Users/andy/repos/hackpsd/inputs/defender.png", outputImagePath: string="/Users/andy/repos/hackpsd/outputs") {
     try {
         console.error('\n=== Creating New PNG with Updated Image ===');
-        await createNewPsdWithUpdatedPsb(
+        await createNewPngWithUpdatedImage(
             `frames/${frameId}.psd`,
             replacementImagePath,
             `${outputImagePath}/${Date.now()}.png`
@@ -504,4 +515,133 @@ function drawPlacedLayerAffine(ctx: CanvasRenderingContext2D, layer: SmartObject
     ctx.restore();
 }
 
+
+async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inputImagePath, outputPath, borderWidth, borderHeight}: {inputImagePath: string, outputPath: string, borderWidth: number, borderHeight: number}) {
+    
+    // Create a temporary directory inside the system temp directory
+    const tempDir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'hackpsd-'));
+    const timestamp = Date.now();
+    const backgroundPath = path.join(tempDir, `${timestamp}-background.png`);
+    const foregroundPath = path.join(tempDir, `${timestamp}-foreground.png`);
+    
+    // draw the canvas to a new png file with psd dimensions
+    const canvas = psd.canvas;
+    if(!canvas) {
+        throw new Error("canvas is null");
+    }
+    const stream = (psd.canvas as unknown as { createPNGStream: () => ReadableStream; }).createPNGStream();
+    await new Promise((resolve, reject) => {
+        pipeline(stream, fsSync.createWriteStream(backgroundPath), (err) => {
+            if (err) {
+                reject(err);
+            } else {
+                resolve(null);
+            }
+        });
+    });
+
+    // size the background just to be sure
+    // magick convert \
+    //   frames/2.png -resize 2000x1600\! \
+    //   canvas.png
+    await new Promise((resolve, reject) => {
+        magick(backgroundPath).resize(psd.width, psd.height).write(backgroundPath, (err) => {
+            if (err) {
+                reject(err);
+            } else {
+                resolve(null);
+            }
+        });
+    });
+    console.log('background resized');
+
+    // now apply the border and resize the poster input to the foreground dimensions
+    // magick convert \
+    //   dist/g2.png \
+    //   -bordercolor none -border 90x90 \
+    //   -resize 736x1104\! \
+    //   resized.png
+    console.log(layer.placedLayer.width!, layer.placedLayer.height!);
+    await new Promise((resolve, reject) => {
+        magick(inputImagePath)
+            .borderColor('none')
+            .border(borderWidth, borderHeight)  // Then add border after resize
+            .resize(layer.placedLayer.width!, layer.placedLayer.height!, '!')  // First resize to full dimensions
+            .write(foregroundPath.replace('.png', '-resized.png'), (err) => {
+            if (err) {
+                reject(err);
+            } else {
+                resolve(null);
+            }
+        });
+    });
+    console.log('foreground resized');
+
+    // now expand the foreground to size match the background
+    // magick -size 2000x1600 canvas:none \
+    // \( resized.png -virtual-pixel transparent \) \
+    // -compose over -composite  base.png
+    await new Promise((resolve, reject) => {
+        magick(psd.width, psd.height, 'none')
+            .in('(', foregroundPath.replace('.png', '-resized.png'), '-virtual-pixel', 'transparent', ')')
+            .in('-compose', 'over', '-composite')
+            .write(foregroundPath.replace('.png', '-expanded.png'), (err) => {
+                if (err) {
+                    reject(err);
+                } else {
+                    resolve(null);
+                }
+            });
+    });
+    console.log('foreground expanded');
+
+    const t = layer.placedLayer.nonAffineTransform;
+    // now we need to apply the transform to the foreground
+    // magick -size 2000x1600 canvas:none \
+    //   \( resized.png -virtual-pixel transparent \) \
+    //   -distort Perspective \
+    //   "0,0         715.3297,218.5595 \
+    //     736,0       1447.8213,195.4867 \
+    //     736,1104    1420.6445,1389.0474 \
+    //     0,1104      682.1693,1319.0134" \
+    //   poster-layer.png
+    const distortMatrix = `
+    0,0 ${t[0]},${t[1]}
+    ${layer.placedLayer.width},0 ${t[2]},${t[3]}
+    ${layer.placedLayer.width},${layer.placedLayer.height} ${t[4]},${t[5]}
+    0,${layer.placedLayer.height} ${t[6]},${t[7]}
+    `
+    console.log(distortMatrix);
+    await new Promise((resolve, reject) => {
+        magick(foregroundPath.replace('.png', '-expanded.png'))
+        .in('-virtual-pixel', 'transparent')
+        .in('-distort', 'Perspective')
+        .in(distortMatrix)
+            .write(foregroundPath, (err) => {
+                if (err) {
+                    reject(err);
+                } else {
+                    resolve(null);
+                }
+            });
+    });
+    console.log('foreground distorted');
+
+    // Composite the foreground onto the background
+    await new Promise((resolve, reject) => {
+        magick(backgroundPath)
+            .gravity('northwest')     // specify gravity
+            .compose('Over')          // specify composition mode
+            .composite(foregroundPath) // attach the foreground image to composite
+        .write(outputPath, (err) => {
+            if (err) {
+                reject(err);
+            } else {
+                resolve(null);
+            }
+        });
+    });
+    console.log('composite complete', outputPath);
+}
 // main().catch(console.error);
+

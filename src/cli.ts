@@ -3,7 +3,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { ListResourcesRequestSchema, ReadResourceRequestSchema, CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { createNewPsdWithUpdatedPsb } from './main.js';
+import { createNewPngWithUpdatedImage } from './main.js';
 
 interface UpdatePsdParams {
   originalPsdPath: string;
@@ -73,8 +73,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
 
     try {
-      await createNewPsdWithUpdatedPsb(
-        `./frames/${params.frameId}.psd`,
+      await createNewPngWithUpdatedImage(
+        params.originalPsdPath,
         params.newImagePath,
         params.outputPngPath
       );
