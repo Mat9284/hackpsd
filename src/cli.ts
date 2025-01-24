@@ -64,17 +64,18 @@ function isUpdatePsdParams(params: unknown): params is UpdatePsdParams {
   );
 }
 
-function isGenerateThumbnailParams(params: unknown): params is GenerateThumbnailParams {
-  if (typeof params !== 'object' || params === null) return false;
-  const p = params as Record<string, unknown>;
-  return (
-    typeof p.psdPath === 'string' &&
-    typeof p.outputPath === 'string' &&
-    (typeof p.width === 'number' || typeof p.width === 'undefined') &&
-    (typeof p.height === 'number' || typeof p.height === 'undefined') &&
-    (typeof p.format === 'string' && ['png', 'jpeg'].includes(p.format))
-  );
-}
+// function isGenerateThumbnailParams(params: unknown): params is GenerateThumbnailParams {
+
+//   if (typeof params !== 'object' || params === null) return false;
+//   const p = params as Record<string, unknown>;
+//   return (
+//     typeof p.psdPath === 'string' &&
+//     typeof p.outputPath === 'string' &&
+//     (typeof p.width === 'number' || typeof p.width === 'undefined') &&
+//     (typeof p.height === 'number' || typeof p.height === 'undefined') &&
+//     (typeof p.format === 'string' && ['png', 'jpeg'].includes(p.format))
+//   );
+// }
 
 // Handle tool invocations
 server.setRequestHandler(CallToolRequestSchema, async (request) => {

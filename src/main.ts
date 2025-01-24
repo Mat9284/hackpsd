@@ -366,8 +366,28 @@ async function createNewPsbWithImage(templatePsbPath: string, newImagePath: stri
     }
 }
 
+async function downloadImage(url: string): Promise<string> {
+    const tempDir = fsSync.mkdtempSync(path.join(os.tmpdir(), 'hackpsd-'));
+    const timestamp = Date.now();
+    const extension = url.toLowerCase().endsWith('.png') ? '.png' : '.jpg';
+    const tempPath = path.join(tempDir, `${timestamp}${extension}`);
+    
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`Failed to download image: ${response.statusText}`);
+    }
+    
+    const buffer = await response.arrayBuffer();
+    await fs.writeFile(tempPath, Buffer.from(buffer));
+    return tempPath;
+}
+
 export async function createNewPngWithUpdatedImage(originalPsdPath: string, newImagePath: string, outputPngPath: string) {
     try {
+        // If newImagePath is a URL, download it first
+        const isUrl = newImagePath.startsWith('http://') || newImagePath.startsWith('https://');
+        const actualImagePath = isUrl ? await downloadImage(newImagePath) : newImagePath;
+
         // Read the original PSD
         const psdBuffer = await fs.readFile(originalPsdPath);
         const psd = readPsd(psdBuffer, {
@@ -393,7 +413,7 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
                     console.error('drawing placed layer');
                     drawPlacedLayerAffine(compositeCtx, layer);
                     await performNonAffineTransform(psd, layer, {
-                        inputImagePath: newImagePath,
+                        inputImagePath: actualImagePath,
                         outputPath: outputPngPath,
                         borderWidth: 90,
                         borderHeight: 90
@@ -411,7 +431,7 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
                     }
                     const newCanvas = new Canvas(layer.canvas.width, layer.canvas.height);
                     const newContext = newCanvas.getContext("2d");
-                    const image = await loadImage(newImagePath);
+                    const image = await loadImage(actualImagePath);
                     newContext.drawImage(image, 0, 0, layer.canvas.width, layer.canvas.height);
                     // layer.canvas = newCanvas as unknown as HTMLCanvasElement;
                     await drawLayer(layer, compositeCtx);
