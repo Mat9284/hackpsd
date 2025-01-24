@@ -21,6 +21,7 @@ async function runBuild() {
       'fs/promises',
       'path',
       'stream',
+      'gm',
       // Any other native modules you're using
     ],
     loader: {

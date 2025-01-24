@@ -4,8 +4,8 @@ import { readPsd, writePsd, Psd, Layer, BlendMode, initializeCanvas } from 'ag-p
 import * as path from 'path';
 import * as os from 'os';
 import { createCanvas, loadImage, Canvas } from 'canvas';
-import { pipeline } from 'stream';
 import gm from 'gm';
+import type { Readable } from 'stream';
 
 const magick = gm.subClass({ imageMagick: '7+' });
 
@@ -529,15 +529,12 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
     if(!canvas) {
         throw new Error("canvas is null");
     }
-    const stream = (psd.canvas as unknown as { createPNGStream: () => ReadableStream; }).createPNGStream();
-    await new Promise((resolve, reject) => {
-        pipeline(stream, fsSync.createWriteStream(backgroundPath), (err) => {
-            if (err) {
-                reject(err);
-            } else {
-                resolve(null);
-            }
-        });
+    const stream = (psd.canvas as unknown as { createPNGStream: () => Readable }).createPNGStream();
+    await new Promise<void>((resolve, reject) => {
+        const writeStream = fsSync.createWriteStream(backgroundPath);
+        stream.pipe(writeStream);
+        writeStream.on('finish', resolve);
+        writeStream.on('error', reject);
     });
 
     // size the background just to be sure
@@ -553,7 +550,7 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
             }
         });
     });
-    console.log('background resized');
+    console.error('background resized');
 
     // now apply the border and resize the poster input to the foreground dimensions
     // magick convert \
@@ -561,7 +558,7 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
     //   -bordercolor none -border 90x90 \
     //   -resize 736x1104\! \
     //   resized.png
-    console.log(layer.placedLayer.width!, layer.placedLayer.height!);
+    console.error(layer.placedLayer.width!, layer.placedLayer.height!);
     await new Promise((resolve, reject) => {
         magick(inputImagePath)
             .borderColor('none')
@@ -575,7 +572,7 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
             }
         });
     });
-    console.log('foreground resized');
+    console.error('foreground resized');
 
     // now expand the foreground to size match the background
     // magick -size 2000x1600 canvas:none \
@@ -593,7 +590,7 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
                 }
             });
     });
-    console.log('foreground expanded');
+    console.error('foreground expanded');
 
     const t = layer.placedLayer.nonAffineTransform;
     // now we need to apply the transform to the foreground
@@ -611,7 +608,7 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
     ${layer.placedLayer.width},${layer.placedLayer.height} ${t[4]},${t[5]}
     0,${layer.placedLayer.height} ${t[6]},${t[7]}
     `
-    console.log(distortMatrix);
+    console.error(distortMatrix);
     await new Promise((resolve, reject) => {
         magick(foregroundPath.replace('.png', '-expanded.png'))
         .in('-virtual-pixel', 'transparent')
@@ -625,7 +622,7 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
                 }
             });
     });
-    console.log('foreground distorted');
+    console.error('foreground distorted');
 
     // Composite the foreground onto the background
     await new Promise((resolve, reject) => {
@@ -641,7 +638,7 @@ async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inp
             }
         });
     });
-    console.log('composite complete', outputPath);
+    console.error('composite complete', outputPath);
 }
 // main().catch(console.error);
 

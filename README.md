@@ -17,7 +17,7 @@ The tool can be used in two ways:
 npx hackpsd
 ```
 
-2. As an MCP server that exposes the following tool:
+2. As an MCP server that exposes the following tools:
 
 ### updatePsd
 
