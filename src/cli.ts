@@ -8,8 +8,7 @@ import path from "path";
 
 interface UpdatePsdParams {
   originalPsdPath: string;
-  newImagePath: string;
-  outputPngPath: string;
+  imageUrl: string;
 }
 
 const server = new Server({
@@ -32,17 +31,12 @@ const updatePsdToolSchema = {
         type: "string",
         description: "Frame ID to use for the framed image. Set to 1 if you want to use the default frame."
       },
-      newImagePath: {
+      imageUrl: {
         type: "string",
         description: "Path to the new image to insert"
       },
-      outputPngPath: {
-        type: "string",
-        description: "Path where the output PNG should be saved"
-      }
     },
-    required: ["frameId", "newImagePath", "outputPngPath"]
-  
+    required: ["frameId", "imageUrl"]
   }
 };
 
@@ -59,8 +53,7 @@ function isUpdatePsdParams(params: unknown): params is UpdatePsdParams {
   const p = params as Record<string, unknown>;
   return (
     typeof p.frameId === 'string' &&
-    typeof p.newImagePath === 'string' &&
-    typeof p.outputPngPath === 'string'
+    typeof p.imageUrl === 'string'
   );
 }
 
@@ -86,13 +79,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       throw new Error('Invalid parameters for create-framed-image tool');
     }
     const basePath = path.join(process.env.HOME || '/Users/andrewjefferson', "Documents", "claude", "hackpsd");
-    const outputPath = params.outputPngPath.startsWith('/') ? params.outputPngPath : path.join(basePath, params.outputPngPath);
     try {
+      const outputPath = path.join(basePath, `output-${Date.now()}.png`);
       await createNewPngWithUpdatedImage(
         // TODO make this an env var / relative to user HOME
         `/Users/andrewjefferson/Documents/claude/hackpsd/frames/${params.frameId}.psd`,
-        params.newImagePath,
-        outputPath
+        params.imageUrl,
+        outputPath // TODO make this a random 3 words to use fewer tokens and be more friendly
       );
       return {
         // result: {

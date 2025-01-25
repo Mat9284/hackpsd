@@ -403,9 +403,12 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
         }
         const compositeCtx = compositeCanvas.getContext('2d')!;  // We know this won't be null
         
-            // Update layer data
+        let inputLayerFound = false;
+
         if (psd.children) {
-            async function drawLayer(layer: Layer, compositeCtx: CanvasRenderingContext2D) {
+            
+            const drawLayer = async (layer: Layer, compositeCtx: CanvasRenderingContext2D) => {
+                inputLayerFound = true;
                 if(!layer.canvas) {
                     return;
                 }
@@ -420,23 +423,35 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
                     });
                 }
             }
+            
             // Process each layer
             for (const layer of psd.children) {
                 // Draw this layer onto the composite canvas
-                if(layer.name === 'INPUT' || layer.name === 'Change Poster') {
-                    console.error('got canvas');
+                if(layer.name === 'INPUT' || layer.name?.toLowerCase() === 'change poster') {
+                    console.error('got placedLayer', layer.name);
                     // read in the new image here
-                    if(!layer.canvas) {
-                        throw new Error("input layer has no canvas")
+                    if(!layer.placedLayer && layer.children) {
+                        for (const child of layer.children) {
+                            if (child.placedLayer) {
+                                await drawLayer(child, compositeCtx);
+                            }
+                        }
                     }
-                    const newCanvas = new Canvas(layer.canvas.width, layer.canvas.height);
-                    const newContext = newCanvas.getContext("2d");
-                    const image = await loadImage(actualImagePath);
-                    newContext.drawImage(image, 0, 0, layer.canvas.width, layer.canvas.height);
-                    // layer.canvas = newCanvas as unknown as HTMLCanvasElement;
-                    await drawLayer(layer, compositeCtx);
+                    else {
+                        // const newCanvas = new Canvas(layer.canvas.width, layer.canvas.height);
+                        // const newContext = newCanvas.getContext("2d");
+                        // const image = await loadImage(actualImagePath);
+                        // newContext.drawImage(image, 0, 0, layer.canvas.width, layer.canvas.height);
+                        // layer.canvas = newCanvas as unknown as HTMLCanvasElement;
+                        await drawLayer(layer, compositeCtx);
+                    }
+                } else {
+                    console.error('skipping layer', layer.name);
                 }
             }
+        }
+        if (!inputLayerFound) {
+            throw new Error("No suitable input layer found in the PSD frame");
         }
 
         // write the canvas to png
@@ -470,6 +485,7 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
             console.error('Error details:', error.message);
             console.error('Stack trace:', error.stack);
         }
+        throw error;
     }
 }
 
