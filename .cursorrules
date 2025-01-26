@@ -13,3 +13,7 @@ if cursor-tools is not found in your PATH, you can run it with `npm exec cursor-
 Note: configuration is in cursor-tools.config.json (falling back to ~/.cursor-tools/config.json)
 Note: api keys are loaded from .cursor-tools.env (falling back to ~/.cursor-tools/.env)
 </cursor-tools Integration>
+
+<scripts>
+use tsx to run scripts in scripts/
+</scripts>

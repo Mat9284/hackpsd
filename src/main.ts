@@ -409,12 +409,13 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
             
             const drawLayer = async (layer: Layer, compositeCtx: CanvasRenderingContext2D) => {
                 inputLayerFound = true;
-                if(!layer.canvas) {
+                if(!layer.placedLayer) {
+                    console.error('no placedLayer', layer.name);
                     return;
                 }
                 if (layer.placedLayer && layer.placedLayer.transform) {
                     console.error('drawing placed layer');
-                    drawPlacedLayerAffine(compositeCtx, layer);
+                    // drawPlacedLayerAffine(compositeCtx, layer as SmartObjectLayer);
                     await performNonAffineTransform(psd, layer, {
                         inputImagePath: actualImagePath,
                         outputPath: outputPngPath,
@@ -428,9 +429,10 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
             for (const layer of psd.children) {
                 // Draw this layer onto the composite canvas
                 if(layer.name === 'INPUT' || layer.name?.toLowerCase() === 'change poster') {
-                    console.error('got placedLayer', layer.name);
+                    console.error('got layer', layer.name);
                     // read in the new image here
                     if(!layer.placedLayer && layer.children) {
+                        console.error('looking for children', layer.children);
                         for (const child of layer.children) {
                             if (child.placedLayer) {
                                 await drawLayer(child, compositeCtx);
@@ -438,6 +440,7 @@ export async function createNewPngWithUpdatedImage(originalPsdPath: string, newI
                         }
                     }
                     else {
+                        console.error('drawing layer', layer.name);
                         // const newCanvas = new Canvas(layer.canvas.width, layer.canvas.height);
                         // const newContext = newCanvas.getContext("2d");
                         // const image = await loadImage(actualImagePath);
@@ -509,47 +512,53 @@ async function main(frameId: number=1, replacementImagePath: string="/Users/andy
     }
 }
 
-function drawPlacedLayerAffine(ctx: CanvasRenderingContext2D, layer: SmartObjectLayer) {
-    // The corners from the layer.placedLayer.transform:
-    // [x0, y0, x1, y1, x2, y2, x3, y3]
-    const t = layer.placedLayer.transform;
-    // The dimension of the actual layer.canvas in memory:
-    const sourceWidth = layer.canvas!.width;
-    const sourceHeight = layer.canvas!.height;
+// function drawPlacedLayerAffine(ctx: CanvasRenderingContext2D, layer: SmartObjectLayer) {
+//     // The corners from the layer.placedLayer.transform:
+//     // [x0, y0, x1, y1, x2, y2, x3, y3]
+//     const t = layer.placedLayer.transform;
+    
+//     if (!layer.canvas) {
+//         console.error('No canvas available for layer:', layer.name);
+//         return;
+//     }
+    
+//     // The dimension of the actual layer.canvas in memory:
+//     const sourceWidth = layer.canvas.width;
+//     const sourceHeight = layer.canvas.height;
 
-    // In your data, these corners are axis aligned:
-    // top-left: t[0], t[1]
-    // top-right: t[2], t[3]
-    // bottom-left: t[6], t[7]
-    // We assume no rotation or skew. Let's confirm:
-    // If the top Y is the same across (t[1] == t[3]),
-    // and the left X is the same across (t[0] == t[6]),
-    // this means purely axis aligned.
+//     // In your data, these corners are axis aligned:
+//     // top-left: t[0], t[1]
+//     // top-right: t[2], t[3]
+//     // bottom-left: t[6], t[7]
+//     // We assume no rotation or skew. Let's confirm:
+//     // If the top Y is the same across (t[1] == t[3]),
+//     // and the left X is the same across (t[0] == t[6]),
+//     // this means purely axis aligned.
 
-    const finalLeft   = t[0]; // x0
-    const finalTop    = t[1]; // y0
-    const finalRight  = t[2]; // x1
-    const finalBottom = t[7]; // y3
+//     const finalLeft   = t[0]; // x0
+//     const finalTop    = t[1]; // y0
+//     const finalRight  = t[2]; // x1
+//     const finalBottom = t[7]; // y3
 
-    const finalWidth  = finalRight - finalLeft;
-    const finalHeight = finalBottom - finalTop;
+//     const finalWidth  = finalRight - finalLeft;
+//     const finalHeight = finalBottom - finalTop;
 
-    // If finalWidth < 0 or finalHeight < 0, handle flipping, but let's assume positive.
+//     // If finalWidth < 0 or finalHeight < 0, handle flipping, but let's assume positive.
 
-    const scaleX = finalWidth / sourceWidth;
-    const scaleY = finalHeight / sourceHeight;
+//     const scaleX = finalWidth / sourceWidth;
+//     const scaleY = finalHeight / sourceHeight;
 
-    ctx.save();
-    // Move the origin to the top-left corner in final space
-    ctx.translate(finalLeft, finalTop);
-    // Scale so that the layer.canvas fits exactly in the bounding box
-    ctx.scale(scaleX, scaleY);
+//     ctx.save();
+//     // Move the origin to the top-left corner in final space
+//     ctx.translate(finalLeft, finalTop);
+//     // Scale so that the layer.canvas fits exactly in the bounding box
+//     ctx.scale(scaleX, scaleY);
 
-    // Now draw at (0, 0) in *source* coordinates
-    ctx.drawImage(layer.canvas!, 0, 0);
+//     // Now draw at (0, 0) in *source* coordinates
+//     ctx.drawImage(layer.canvas, 0, 0);
 
-    ctx.restore();
-}
+//     ctx.restore();
+// }
 
 
 async function performNonAffineTransform(psd: Psd, layer: SmartObjectLayer, {inputImagePath, outputPath, borderWidth, borderHeight}: {inputImagePath: string, outputPath: string, borderWidth: number, borderHeight: number}) {
