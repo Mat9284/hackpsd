@@ -1,10 +1,10 @@
 {
   "name": "hackpsd",
-  "version": "5.0.0",
+  "version": "5.0.2",
   "description": "A tool for manipulating PSD files",
   "main": "dist/main.js",
   "bin": {
-    "hackpsd": "./dist/cli.js"
+    "hackpsd": "dist/cli.js"
   },
   "type": "module",
   "scripts": {

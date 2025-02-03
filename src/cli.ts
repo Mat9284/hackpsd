@@ -7,13 +7,13 @@ import { createNewPngWithUpdatedImage } from './main.js';
 import path from "path";
 
 interface UpdatePsdParams {
-  originalPsdPath: string;
+  frameIds: string[];
   imageUrl: string;
 }
 
 const server = new Server({
   name: "psd-tool-server",
-  version: "0.1.0",
+  version: "5.0.2",
 }, {
   capabilities: {
     tools: {},
@@ -23,20 +23,23 @@ const server = new Server({
 // Define the updatePsd tool schema
 const updatePsdToolSchema = {
   name: "create-framed-image",
-  description: "Creates a framed image from an input image file and outputs a PNG",
+  description: "Creates framed images from an input image file and outputs PNGs",
   inputSchema: {
     type: "object",
     properties: {
-      frameId: {
-        type: "string",
-        description: "Frame ID to use for the framed image. Set to 1 if you want to use the default frame."
+      frameIds: {
+        type: "array",
+        items: {
+          type: "string"
+        },
+        description: "Array of frame IDs to use for the framed images"
       },
       imageUrl: {
         type: "string",
         description: "Path to the new image to insert"
       },
     },
-    required: ["frameId", "imageUrl"]
+    required: ["frameIds", "imageUrl"]
   }
 };
 
@@ -52,7 +55,7 @@ function isUpdatePsdParams(params: unknown): params is UpdatePsdParams {
   if (typeof params !== 'object' || params === null) return false;
   const p = params as Record<string, unknown>;
   return (
-    typeof p.frameId === 'string' &&
+    Array.isArray(p.frameIds) && p.frameIds.every(id => typeof id === 'string') &&
     typeof p.imageUrl === 'string'
   );
 }
@@ -80,32 +83,33 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     const basePath = path.join(process.env.HOME || '/Users/andrewjefferson', "Documents", "claude", "hackpsd");
     try {
-      const outputPath = path.join(basePath, `output-${Date.now()}.png`);
-      await createNewPngWithUpdatedImage(
-        // TODO make this an env var / relative to user HOME
-        `/Users/andrewjefferson/Documents/claude/hackpsd/frames/${params.frameId}.psd`,
-        params.imageUrl,
-        outputPath // TODO make this a random 3 words to use fewer tokens and be more friendly
-      );
+      const outputPaths = await Promise.all(params.frameIds.map(async (frameId) => {
+        const outputPath = path.join(basePath, `output-${frameId}-${Date.now()}.png`);
+        await createNewPngWithUpdatedImage(
+          `${basePath}/frames/${frameId}.psd`,
+          params.imageUrl,
+          outputPath
+        );
+        return outputPath;
+      }));
+
       return {
-        // result: {
-        //   success: true,
-        //   message: `Successfully updated PSD and created PNG at ${params.outputPngPath}`
-        // }
         content: [
           {
             type: "text",
-            text: `Successfully updated PSD and created PNG at ${outputPath}`
+            text: `Successfully created framed PNGs at:\n${outputPaths.join('\n')}`
           }
         ]
       };
     } catch (error) {
       return {
-        
-        result: {
-          success: false,
-          message: error instanceof Error ? error.message : 'Unknown error occurred'
-        }
+        content: [
+          {
+            type: "text",
+            text: error instanceof Error ? error.message : 'Unknown error occurred'
+          }
+        ],
+        isError: true
       };
     }
   }
