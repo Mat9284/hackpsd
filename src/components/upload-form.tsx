@@ -25,7 +25,7 @@ const ACCEPT = ".litematic,.schem,.schematic,.nbt";
 
 const VoxelViewer = dynamic(() => import("@/components/voxel-viewer").then((m) => m.VoxelViewer), {
   ssr: false,
-  loading: () => <Skeleton className="aspect-[16/10] rounded-xl" />,
+  loading: () => <Skeleton className="aspect-square rounded-xl sm:aspect-[16/10]" />,
 });
 
 type Shot = { file: File; url: string };

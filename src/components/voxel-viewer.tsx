@@ -43,7 +43,7 @@ export function VoxelViewer(props: Props) {
   const model = props.model ?? loaded;
 
   return (
-    <div className={cn("relative aspect-[16/10] overflow-hidden rounded-xl border bg-muted", props.className)}>
+    <div className={cn("relative aspect-square overflow-hidden rounded-xl border bg-muted sm:aspect-[16/10]", props.className)}>
       {model ? (
         <Scene model={model} />
       ) : (

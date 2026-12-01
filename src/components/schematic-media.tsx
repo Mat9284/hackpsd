@@ -9,7 +9,7 @@ import { Gallery } from "@/components/gallery";
 // three.js is only downloaded when a 3D view is actually shown.
 const VoxelViewer = dynamic(() => import("@/components/voxel-viewer").then((m) => m.VoxelViewer), {
   ssr: false,
-  loading: () => <Skeleton className="aspect-[16/10] rounded-xl" />,
+  loading: () => <Skeleton className="aspect-square rounded-xl sm:aspect-[16/10]" />,
 });
 
 export function SchematicMedia({
