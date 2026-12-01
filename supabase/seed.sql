@@ -1,0 +1,1 @@
+-- Local development seed data. Categories are created by migrations.
