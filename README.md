@@ -13,6 +13,7 @@ A community library of Minecraft schematics. People upload Litematica, WorldEdit
 | Formats | `.litematic`, `.schem` (Sponge v1–3), `.schematic` (MCEdit), `.nbt` (structure blocks) |
 | Auto-extracted | size, volume, block count, regions, data version → MC version, author, Litematica thumbnail |
 | Materials list | exact per-block counts, stacks / shulker boxes, filter, copy as text |
+| 3D viewer | orbit / zoom, auto-rotate, fullscreen, layer-by-layer slider; live preview while uploading |
 | Browse | full-text search, category / format / version / "uses block" filters, sort by new, downloads, likes, size |
 | Accounts | magic-link email, GitHub / Discord / Google; profiles, likes, dashboard, edit and delete |
 | Uploads | direct-to-storage signed URLs with progress bar, up to 6 screenshots, duplicate detection (SHA-256) |
@@ -26,12 +27,16 @@ browser ── parse file locally (instant preview + prefilled form)
    ├─ PUT  <storage>           → file goes straight to Supabase / S3 / Azure
    └─ POST /api/schematics     → server re-downloads, checks size + SHA-256,
                                  gunzips with a size cap, parses NBT, renders
-                                 the thumbnail and publishes the row
+                                 the thumbnail + 3D model and publishes the row
 ```
 
 The server never trusts metadata from the browser. Inserts happen only with the service role, after validation. Users can edit descriptive columns only (enforced by RLS plus column grants). Downloads go through `/api/schematics/:id/download`, which counts the download and redirects to a 5-minute signed URL.
 
 ## Getting started
+
+**No terminal?** Follow [docs/DEPLOY.md](docs/DEPLOY.md): everything happens in the Supabase and Vercel websites, and the database is one copy-paste of [`supabase/setup.sql`](supabase/setup.sql).
+
+With a terminal:
 
 ```bash
 npm install
@@ -75,7 +80,7 @@ Example S3 CORS:
 src/app/                    routes (home bento, /schematics, /schematics/[slug], /upload, /u/[username], …)
 src/app/api/                uploads, publish, download, cron
 src/components/ui/          shadcn/ui components
-src/lib/schematic/          NBT reader, format parsers, version table, PNG encoder (+ tests)
+src/lib/schematic/          NBT reader, format parsers, 3D voxel models, block colours (+ tests)
 src/lib/storage/            Supabase / S3 / Azure behind one interface
 src/lib/data/               cached public queries ("use cache" + tags)
 supabase/migrations/        schema, RLS, triggers, buckets, categories
@@ -90,5 +95,6 @@ supabase/migrations/        schema, RLS, triggers, buckets, categories
 | `npm run typecheck` / `lint` | TypeScript, ESLint |
 | `npm run db:start` / `db:reset` | local Supabase |
 | `npm run db:types` | regenerate DB types from the local database |
+| `npm run db:setup-sql` | rebuild `supabase/setup.sql` after adding a migration |
 
 Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.

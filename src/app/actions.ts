@@ -86,7 +86,7 @@ export async function deleteSchematic(schematicId: string): Promise<ActionResult
   const admin = getAdminSupabase();
   const { data: row } = await admin
     .from("schematics")
-    .select("id, slug, owner_id, storage_provider, file_key, preview_key, image_keys")
+    .select("id, slug, owner_id, storage_provider, file_key, preview_key, model_key, image_keys")
     .eq("id", schematicId)
     .maybeSingle();
   if (!row || (row.owner_id !== viewer.id && !viewer.isAdmin)) {
@@ -100,7 +100,7 @@ export async function deleteSchematic(schematicId: string): Promise<ActionResult
   await Promise.allSettled([
     getBucket("files", row.storage_provider).remove([row.file_key]),
     getBucket("media", row.storage_provider).remove(
-      [row.preview_key, ...row.image_keys].filter((k): k is string => Boolean(k)),
+      [row.preview_key, row.model_key, ...row.image_keys].filter((k): k is string => Boolean(k)),
     ),
   ]);
 

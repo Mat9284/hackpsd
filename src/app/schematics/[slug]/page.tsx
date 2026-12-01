@@ -34,7 +34,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BentoCard, BentoGrid } from "@/components/bento";
 import { CopyButton } from "@/components/copy-button";
-import { Gallery } from "@/components/gallery";
+import { SchematicMedia } from "@/components/schematic-media";
 import { LikeButton } from "@/components/like-button";
 import { MaterialsTable } from "@/components/materials-table";
 import { OwnerActions } from "@/components/owner-actions";
@@ -113,7 +113,7 @@ async function Detail({ params }: { params: Promise<{ slug: string }> }) {
         {/* Gallery */}
         <BentoCard className="p-0 md:col-span-6 lg:col-span-8 lg:row-span-3">
           <CardContent className="p-3">
-            <Gallery images={images} title={s.title} seed={s.slug} size={s.size} />
+            <SchematicMedia modelUrl={s.modelUrl} images={images} title={s.title} seed={s.slug} size={s.size} />
           </CardContent>
         </BentoCard>
 

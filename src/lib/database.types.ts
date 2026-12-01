@@ -83,6 +83,7 @@ export type Database = {
           file_size: number;
           file_sha256: string;
           preview_key: string | null;
+          model_key: string | null;
           image_keys: string[];
           download_count: number;
           like_count: number;
@@ -118,6 +119,7 @@ export type Database = {
           file_size: number;
           file_sha256: string;
           preview_key?: string | null;
+          model_key?: string | null;
           image_keys?: string[];
           status?: SchematicStatusEnum;
         };

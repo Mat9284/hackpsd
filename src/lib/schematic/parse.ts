@@ -54,9 +54,11 @@ export class SchematicError extends Error {
 }
 
 /** Above this many cells we skip per-block counting to bound CPU time. */
+export const AIR_IDS = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
+
 export const MAX_COUNTED_VOLUME = 256 * 1024 * 1024;
 
-const AIR = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
+const AIR = AIR_IDS;
 
 export function formatFromFileName(fileName: string): SchematicFormat | null {
   const ext = fileName.toLowerCase().split(".").pop();
@@ -73,6 +75,15 @@ export function parseSchematic(
   bytes: Uint8Array,
   hint?: SchematicFormat | null,
 ): SchematicInfo {
+  const { root, format } = readSchematicRoot(bytes, hint);
+  return infoFromRoot(root, format);
+}
+
+/** Decode the NBT and work out which format it is (checked against `hint`). */
+export function readSchematicRoot(
+  bytes: Uint8Array,
+  hint?: SchematicFormat | null,
+): { root: NbtCompound; format: SchematicFormat } {
   let root: NbtCompound;
   try {
     root = readNbt(bytes).value;
@@ -83,17 +94,20 @@ export function parseSchematic(
     throw err;
   }
 
-  const detected = detectFormat(root);
-  if (!detected) {
+  const format = detectFormat(root);
+  if (!format) {
     throw new SchematicError("Unrecognised schematic layout");
   }
-  if (hint && hint !== detected) {
+  if (hint && hint !== format) {
     throw new SchematicError(
-      `File extension says .${hint} but the content looks like .${detected}`,
+      `File extension says .${hint} but the content looks like .${format}`,
     );
   }
+  return { root, format };
+}
 
-  switch (detected) {
+export function infoFromRoot(root: NbtCompound, format: SchematicFormat): SchematicInfo {
+  switch (format) {
     case "litematic":
       return parseLitematic(root);
     case "schem":
@@ -117,7 +131,7 @@ export function detectFormat(root: NbtCompound): SchematicFormat | null {
 
 /* ------------------------------ helpers ------------------------------ */
 
-function blockId(state: string) {
+export function blockId(state: string) {
   const i = state.indexOf("[");
   const id = (i === -1 ? state : state.slice(0, i)).trim();
   return id.includes(":") ? id : `minecraft:${id}`;

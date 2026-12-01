@@ -38,6 +38,7 @@ export interface SchematicDetail extends SchematicCardData {
   sha256: string;
   imageUrls: string[];
   previewUrl: string | null;
+  modelUrl: string | null;
   updatedAt: string;
 }
 

@@ -128,7 +128,7 @@ export async function getSchematic(slug: string): Promise<SchematicDetail | null
   const { data, error } = await getPublicSupabase()
     .from("schematics")
     .select(
-      `${CARD_COLUMNS}, description, volume, region_count, data_version, materials, original_author, file_name, file_size, file_sha256, updated_at`,
+      `${CARD_COLUMNS}, description, volume, region_count, data_version, materials, original_author, file_name, file_size, file_sha256, model_key, updated_at`,
     )
     .eq("slug", slug)
     .neq("status", "removed")
@@ -150,6 +150,7 @@ export async function getSchematic(slug: string): Promise<SchematicDetail | null
     sha256: r.file_sha256,
     imageUrls: (r.image_keys ?? []).map((k) => mediaUrl(k, r.storage_provider)!),
     previewUrl: mediaUrl(r.preview_key, r.storage_provider),
+    modelUrl: mediaUrl(r.model_key, r.storage_provider),
     updatedAt: r.updated_at,
   };
 }

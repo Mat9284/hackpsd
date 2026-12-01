@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { isGzip } from "./decompress";
-import { parseSchematic, SchematicError, type SchematicFormat } from "./parse";
+import { infoFromRoot, readSchematicRoot, SchematicError, type SchematicFormat } from "./parse";
+import { buildVoxelModel, encodeVoxelModel } from "./voxels";
 
 /** Hard cap on decompressed size: guards against gzip bombs. */
 export const MAX_DECOMPRESSED_BYTES = 256 * 1024 * 1024;
@@ -24,6 +25,17 @@ export function gunzipOnServer(bytes: Uint8Array) {
   }
 }
 
+/** Parse a schematic and build its gzipped 3D model (null if too large or unsupported). */
 export function inspectSchematicFile(bytes: Uint8Array, format: SchematicFormat) {
-  return parseSchematic(gunzipOnServer(bytes), format);
+  const { root } = readSchematicRoot(gunzipOnServer(bytes), format);
+  const info = infoFromRoot(root, format);
+  let model: Uint8Array | null = null;
+  try {
+    const voxels = buildVoxelModel(root, format);
+    if (voxels && voxels.data.length > 0) model = new Uint8Array(gzipSync(encodeVoxelModel(voxels), { level: 9 }));
+  } catch (err) {
+    // A model is a nice-to-have: never block publishing on it.
+    console.error("3D model generation failed", err);
+  }
+  return { info, model };
 }

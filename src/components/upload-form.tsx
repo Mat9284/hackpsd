@@ -14,11 +14,19 @@ import { Spinner } from "@/components/ui/spinner";
 import { parseTags, SchematicFields, type SchematicFieldValues } from "@/components/schematic-fields";
 import { MAX_IMAGE_BYTES, MAX_IMAGES, maxUploadBytes } from "@/lib/config";
 import { gunzipInBrowser } from "@/lib/schematic/decompress";
-import { FORMAT_LABELS, formatFromFileName, parseSchematic, type SchematicInfo } from "@/lib/schematic/parse";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FORMAT_LABELS, formatFromFileName, infoFromRoot, readSchematicRoot, type SchematicInfo } from "@/lib/schematic/parse";
+import { buildVoxelModel, type VoxelModel } from "@/lib/schematic/voxels";
 import { blockName, cn, formatBytes, formatNumber } from "@/lib/utils";
 
 const MAX_DECOMPRESSED = 256 * 1024 * 1024;
 const ACCEPT = ".litematic,.schem,.schematic,.nbt";
+
+const VoxelViewer = dynamic(() => import("@/components/voxel-viewer").then((m) => m.VoxelViewer), {
+  ssr: false,
+  loading: () => <Skeleton className="aspect-[16/10] rounded-xl" />,
+});
 
 type Shot = { file: File; url: string };
 type Signed = { intentId: string; upload: { url: string; method: "PUT"; headers: Record<string, string> } };
@@ -79,6 +87,7 @@ export function UploadForm({ categories }: { categories: { slug: string; name: s
   const [file, setFile] = useState<File | null>(null);
   const [info, setInfo] = useState<SchematicInfo | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [model, setModel] = useState<VoxelModel | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -98,6 +107,7 @@ export function UploadForm({ categories }: { categories: { slug: string; name: s
     setParseError(null);
     setInfo(null);
     setPreview(null);
+    setModel(null);
     const format = formatFromFileName(f.name);
     if (!format) {
       setParseError("Choose a .litematic, .schem, .schematic or .nbt file.");
@@ -112,7 +122,13 @@ export function UploadForm({ categories }: { categories: { slug: string; name: s
     try {
       await new Promise((r) => setTimeout(r, 0)); // let the spinner paint
       const raw = new Uint8Array(await f.arrayBuffer());
-      const parsed = parseSchematic(await gunzipInBrowser(raw, MAX_DECOMPRESSED), format);
+      const { root } = readSchematicRoot(await gunzipInBrowser(raw, MAX_DECOMPRESSED), format);
+      const parsed = infoFromRoot(root, format);
+      try {
+        setModel(buildVoxelModel(root, format));
+      } catch {
+        setModel(null); // the 3D preview is optional
+      }
       setInfo(parsed);
       setPreview(parsed.preview ? previewDataUrl(parsed.preview) : null);
       const baseName = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
@@ -264,6 +280,18 @@ export function UploadForm({ categories }: { categories: { slug: string; name: s
             )}
           </CardContent>
         </Card>
+
+        {model && (
+          <Card className="rounded-2xl">
+            <CardHeader>
+              <CardTitle>3D preview</CardTitle>
+              <CardDescription>This is how your build will appear on its page. Drag to rotate, scroll to zoom.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <VoxelViewer model={model} />
+            </CardContent>
+          </Card>
+        )}
 
         <Card className={cn("rounded-2xl", !info && "pointer-events-none opacity-50")} aria-disabled={!info}>
           <CardHeader>

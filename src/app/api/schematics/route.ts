@@ -19,6 +19,9 @@ const bodySchema = schematicFieldsSchema.extend({
 });
 
 type Intent = Database["public"]["Tables"]["upload_intents"]["Row"];
+
+// Large schematics take a few seconds to verify, count and turn into a 3D model.
+export const maxDuration = 60;
 const INTENT_TTL_MS = 2 * 60 * 60 * 1000;
 
 /**
@@ -86,9 +89,9 @@ export const POST = handle(async (request: Request) => {
     });
   }
 
-  let info;
+  let inspected;
   try {
-    info = inspectSchematicFile(bytes, format);
+    inspected = inspectSchematicFile(bytes, format);
   } catch (err) {
     if (err instanceof SchematicError) {
       await files.remove([intent.object_key]).catch(() => {});
@@ -96,6 +99,7 @@ export const POST = handle(async (request: Request) => {
     }
     throw err;
   }
+  const { info, model } = inspected;
   if (info.volume === 0) {
     await files.remove([intent.object_key]).catch(() => {});
     throw new HttpError(422, "This schematic is empty");
@@ -129,6 +133,17 @@ export const POST = handle(async (request: Request) => {
     }
   }
 
+  let modelKey: string | null = null;
+  if (model) {
+    modelKey = `models/${id}.bpv`;
+    try {
+      await media.write(modelKey, model, "application/octet-stream");
+    } catch (err) {
+      console.error("3D model upload failed", err);
+      modelKey = null;
+    }
+  }
+
   const mcVersion = body.mcVersion || info.mcVersion;
   const { error: insertError } = await admin.from("schematics").insert({
     id,
@@ -158,10 +173,12 @@ export const POST = handle(async (request: Request) => {
     file_size: bytes.byteLength,
     file_sha256: sha256,
     preview_key: previewKey,
+    model_key: modelKey,
     image_keys: imageKeys,
   });
   if (insertError) {
-    if (previewKey) await media.remove([previewKey]).catch(() => {});
+    const generated = [previewKey, modelKey].filter((k): k is string => Boolean(k));
+    if (generated.length) await media.remove(generated).catch(() => {});
     if (insertError.code === "23503") throw new HttpError(400, "Unknown category");
     if (insertError.code === "23505") throw new HttpError(409, "This file has already been uploaded.");
     throw new Error(`Insert failed: ${insertError.message}`);
