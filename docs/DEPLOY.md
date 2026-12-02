@@ -69,8 +69,11 @@ Now open your site, click **Sign in**, enter your email and click the link you r
 1. Supabase → **Authentication → Sign In / Providers** → enable Discord (for example) and follow its instructions for the client ID and secret.
 2. In Vercel add `NEXT_PUBLIC_AUTH_PROVIDERS` = `discord` (or `discord,github,google`), then redeploy.
 
-### Make yourself an admin (can delete anyone's upload)
-Supabase → **Table Editor → profiles** → find your row → set `is_admin` to `true`.
+### Make yourself an admin (moderation)
+Supabase → **Table Editor → profiles** → find your row → set `is_admin` to `true`. Your account menu then shows **Moderation** (`/admin`), where reported schematics and comments wait for you. Admins can also delete any upload or comment.
+
+### Get found on Google
+Once the site is on its real domain, add it to [Google Search Console](https://search.google.com/search-console) and submit `https://your-domain/robots.txt`. The schematic sitemaps listed there update themselves as people upload.
 
 ### Bigger uploads
 The default limit is 100 MB per schematic. Supabase's free plan caps single files at 50 MB, so on the free plan set `NEXT_PUBLIC_MAX_UPLOAD_MB` = `50`.

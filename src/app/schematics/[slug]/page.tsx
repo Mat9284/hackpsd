@@ -9,8 +9,10 @@ import {
   DownloadIcon,
   EyeOffIcon,
   FileIcon,
+  FlagIcon,
   HashIcon,
   LayersIcon,
+  MessageSquareIcon,
   MoveHorizontalIcon,
   MoveUpIcon,
   MoveDiagonalIcon,
@@ -33,16 +35,18 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BentoCard, BentoGrid } from "@/components/bento";
+import { Comments } from "@/components/comments";
 import { CopyButton } from "@/components/copy-button";
 import { SchematicMedia } from "@/components/schematic-media";
 import { LikeButton } from "@/components/like-button";
 import { MaterialsTable } from "@/components/materials-table";
 import { OwnerActions } from "@/components/owner-actions";
+import { ReportDialog } from "@/components/report-dialog";
 import { TimeAgo } from "@/components/time-ago";
 import { FORMAT_SHORT, SchematicGrid } from "@/components/schematic-card";
 import { hasLiked } from "@/app/actions";
 import { getViewer } from "@/lib/auth";
-import { getCategories, getMoreFromOwner, getSchematic } from "@/lib/data/schematics";
+import { getCategories, getComments, getMoreFromOwner, getSchematic } from "@/lib/data/schematics";
 import type { SchematicDetail } from "@/lib/data/types";
 import { FORMAT_LABELS } from "@/lib/schematic/parse";
 import { formatBytes, formatCompact, formatNumber } from "@/lib/utils";
@@ -54,12 +58,12 @@ export async function generateMetadata({ params }: PageProps<"/schematics/[slug]
   const description =
     s.description.slice(0, 160) ||
     `${s.size.x}×${s.size.y}×${s.size.z} ${FORMAT_LABELS[s.format]} schematic${s.mcVersion ? ` for Minecraft ${s.mcVersion}` : ""}.`;
-  const image = s.imageUrls[0] ?? s.previewUrl;
   return {
     title: s.title,
     description,
     robots: s.status === "unlisted" ? { index: false } : undefined,
-    openGraph: { title: s.title, description, images: image ? [image] : undefined },
+    openGraph: { title: s.title, description, type: "article" },
+    twitter: { card: "summary_large_image", title: s.title, description },
   };
 }
 
@@ -163,6 +167,9 @@ async function Detail({ params }: { params: Promise<{ slug: string }> }) {
                 toastMessage="Link copied"
                 size="default"
               />
+              <Suspense fallback={null}>
+                <ViewerReport s={s} />
+              </Suspense>
             </div>
             <Suspense fallback={null}>
               <ViewerOwnerTools s={s} />
@@ -260,6 +267,21 @@ async function Detail({ params }: { params: Promise<{ slug: string }> }) {
             )}
           </CardContent>
         </BentoCard>
+
+        {/* Comments */}
+        <BentoCard className="md:col-span-6 lg:col-span-12" id="comments">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquareIcon className="size-5 text-primary" /> Comments
+              {s.commentCount > 0 && <span className="text-sm font-normal text-muted-foreground">({formatNumber(s.commentCount)})</span>}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<Skeleton className="h-24" />}>
+              <CommentsSection s={s} />
+            </Suspense>
+          </CardContent>
+        </BentoCard>
       </BentoGrid>
 
       {s.owner && (
@@ -268,6 +290,31 @@ async function Detail({ params }: { params: Promise<{ slug: string }> }) {
         </Suspense>
       )}
     </div>
+  );
+}
+
+async function ViewerReport({ s }: { s: SchematicDetail }) {
+  const viewer = await getViewer();
+  if (viewer && viewer.id === s.owner?.id) return null;
+  return (
+    <ReportDialog schematicId={s.id} signedIn={Boolean(viewer)} loginHref={`/login?next=/schematics/${s.slug}`}>
+      <Button variant="ghost" className="text-muted-foreground">
+        <FlagIcon /> Report
+      </Button>
+    </ReportDialog>
+  );
+}
+
+async function CommentsSection({ s }: { s: SchematicDetail }) {
+  const [viewer, comments] = await Promise.all([getViewer(), getComments(s.id).catch(() => [])]);
+  return (
+    <Comments
+      schematicId={s.id}
+      slug={s.slug}
+      comments={comments}
+      viewer={viewer ? { id: viewer.id, username: viewer.username, avatarUrl: viewer.avatarUrl } : null}
+      canModerate={Boolean(viewer && (viewer.isAdmin || viewer.id === s.owner?.id))}
+    />
   );
 }
 

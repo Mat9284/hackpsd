@@ -16,6 +16,9 @@ A community library of Minecraft schematics. People upload Litematica, WorldEdit
 | 3D viewer | orbit / zoom, auto-rotate, fullscreen, layer-by-layer slider; live preview while uploading |
 | Browse | full-text search, category / format / version / "uses block" filters, sort by new, downloads, likes, size |
 | Accounts | magic-link email, GitHub / Discord / Google; profiles, likes, dashboard, edit and delete |
+| Community | comments (rate-limited, deletable by author, uploader or admin), report button on schematics and comments |
+| Moderation | `/admin` queue for admins: dismiss, unlist, remove schematic, delete comment |
+| SEO | `robots.txt`, `sitemap.xml` + paged schematic sitemaps, generated share images for every schematic |
 | Uploads | direct-to-storage signed URLs with progress bar, up to 6 screenshots, duplicate detection (SHA-256) |
 
 ## How uploads work

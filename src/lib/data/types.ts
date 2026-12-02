@@ -39,6 +39,7 @@ export interface SchematicDetail extends SchematicCardData {
   imageUrls: string[];
   previewUrl: string | null;
   modelUrl: string | null;
+  commentCount: number;
   updatedAt: string;
 }
 

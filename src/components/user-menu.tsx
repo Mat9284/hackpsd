@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboardIcon, LogOutIcon, SettingsIcon, UploadIcon, UserIcon } from "lucide-react";
+import { LayoutDashboardIcon, LogOutIcon, SettingsIcon, ShieldCheckIcon, UploadIcon, UserIcon } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,7 @@ import { signOut } from "@/app/actions";
 export function UserMenu({
   user,
 }: {
-  user: { username: string; displayName: string | null; avatarUrl: string | null; email: string | null };
+  user: { username: string; displayName: string | null; avatarUrl: string | null; email: string | null; isAdmin?: boolean };
 }) {
   return (
     <DropdownMenu>
@@ -57,6 +57,13 @@ export function UserMenu({
               <SettingsIcon /> Settings
             </Link>
           </DropdownMenuItem>
+          {user.isAdmin && (
+            <DropdownMenuItem asChild>
+              <Link href="/admin">
+                <ShieldCheckIcon /> Moderation
+              </Link>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void signOut()}>

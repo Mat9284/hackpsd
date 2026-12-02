@@ -157,3 +157,134 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/");
 }
+
+/* ------------------------------ comments ------------------------------ */
+
+const commentSchema = z.string().trim().min(1, "Write something first").max(2000, "Comments are limited to 2,000 characters");
+
+export async function addComment(schematicId: string, body: string): Promise<ActionResult> {
+  if (!uuid.safeParse(schematicId).success) return { ok: false, error: "Invalid schematic" };
+  const parsed = commentSchema.safeParse(body);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const userId = await requireUserId();
+  if (!userId) return { ok: false, error: "Sign in to comment" };
+
+  const supabase = await getServerSupabase();
+  const { error } = await supabase.from("comments").insert({ schematic_id: schematicId, user_id: userId, body: parsed.data });
+  if (error) {
+    if (error.hint === "rate_limited") return { ok: false, error: error.message };
+    return { ok: false, error: "Couldn't post your comment" };
+  }
+  updateTag(TAGS.comments(schematicId));
+  return { ok: true, message: "Comment posted" };
+}
+
+export async function deleteComment(commentId: string, schematicId: string): Promise<ActionResult> {
+  if (!uuid.safeParse(commentId).success || !uuid.safeParse(schematicId).success) {
+    return { ok: false, error: "Invalid comment" };
+  }
+  const viewer = await getViewer();
+  if (!viewer) return { ok: false, error: "Sign in first" };
+
+  // Authors delete through RLS; admins (and the schematic's owner) via the service role.
+  const admin = getAdminSupabase();
+  const { data: row } = await admin
+    .from("comments")
+    .select("id, user_id, schematic:schematics!comments_schematic_id_fkey(owner_id)")
+    .eq("id", commentId)
+    .eq("schematic_id", schematicId)
+    .maybeSingle();
+  if (!row) return { ok: false, error: "Comment not found" };
+  const schematicOwner = (row.schematic as unknown as { owner_id: string } | null)?.owner_id;
+  if (row.user_id !== viewer.id && schematicOwner !== viewer.id && !viewer.isAdmin) {
+    return { ok: false, error: "You can't delete this comment" };
+  }
+  const { error } = await admin.from("comments").delete().eq("id", commentId);
+  if (error) return { ok: false, error: "Couldn't delete the comment" };
+  updateTag(TAGS.comments(schematicId));
+  return { ok: true };
+}
+
+/* ------------------------------ reports ------------------------------- */
+
+const reportSchema = z.object({
+  schematicId: z.string().uuid(),
+  commentId: z.string().uuid().nullable().optional(),
+  reason: z.enum(["stolen", "broken", "inappropriate", "spam", "other"]),
+  details: z.string().trim().max(1000).default(""),
+});
+
+export async function reportContent(input: z.input<typeof reportSchema>): Promise<ActionResult> {
+  const parsed = reportSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const userId = await requireUserId();
+  if (!userId) return { ok: false, error: "Sign in to report" };
+  const r = parsed.data;
+  const supabase = await getServerSupabase();
+  const { error } = await supabase.from("reports").insert({
+    schematic_id: r.schematicId,
+    comment_id: r.commentId ?? null,
+    reporter_id: userId,
+    reason: r.reason,
+    details: r.details,
+  });
+  if (error) {
+    if (error.code === "23505") return { ok: true, message: "You've already reported this. We'll take a look." };
+    return { ok: false, error: "Couldn't send your report" };
+  }
+  return { ok: true, message: "Thanks, a moderator will review it." };
+}
+
+/* ----------------------------- moderation ----------------------------- */
+
+const MODERATION_ACTIONS = ["dismiss", "keep", "unlist", "remove", "delete_comment"] as const;
+export type ModerationAction = (typeof MODERATION_ACTIONS)[number];
+
+export async function moderateReport(reportId: string, action: ModerationAction): Promise<ActionResult> {
+  if (!uuid.safeParse(reportId).success || !MODERATION_ACTIONS.includes(action)) {
+    return { ok: false, error: "Invalid request" };
+  }
+  const viewer = await getViewer();
+  if (!viewer?.isAdmin) return { ok: false, error: "Admins only" };
+
+  const admin = getAdminSupabase();
+  const { data: report } = await admin
+    .from("reports")
+    .select("id, schematic_id, comment_id, schematic:schematics!reports_schematic_id_fkey(slug, owner:profiles!schematics_owner_id_fkey(username))")
+    .eq("id", reportId)
+    .maybeSingle();
+  if (!report) return { ok: false, error: "Report not found" };
+  const target = report.schematic as unknown as { slug: string; owner: { username: string } | null } | null;
+
+  if (action === "unlist" || action === "remove") {
+    const { error } = await admin
+      .from("schematics")
+      .update({ status: action === "unlist" ? "unlisted" : "removed" })
+      .eq("id", report.schematic_id);
+    if (error) return { ok: false, error: "Couldn't update the schematic" };
+  }
+  if (action === "delete_comment") {
+    if (!report.comment_id) return { ok: false, error: "This report isn't about a comment" };
+    await admin.from("comments").delete().eq("id", report.comment_id);
+    updateTag(TAGS.comments(report.schematic_id));
+  }
+
+  // Close this report, and every other open report on the same item.
+  let close = admin
+    .from("reports")
+    .update({ status: action === "dismiss" ? "dismissed" : "resolved", resolved_by: viewer.id, resolved_at: new Date().toISOString() })
+    .eq("schematic_id", report.schematic_id)
+    .eq("status", "open");
+  if (action !== "remove") {
+    close = report.comment_id ? close.eq("comment_id", report.comment_id) : close.is("comment_id", null);
+  }
+  const { error } = await close;
+  if (error) return { ok: false, error: "Couldn't close the report" };
+
+  updateTag(TAGS.all);
+  if (target) {
+    updateTag(TAGS.one(target.slug));
+    if (target.owner) updateTag(TAGS.user(target.owner.username));
+  }
+  return { ok: true, message: "Done" };
+}

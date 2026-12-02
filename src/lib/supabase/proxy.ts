@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/database.types";
 import { publicEnv } from "@/lib/config";
 
-const PROTECTED = ["/upload", "/settings", "/dashboard"];
+const PROTECTED = ["/upload", "/settings", "/dashboard", "/admin"];
 
 /** Refresh the auth session cookie and guard signed-in-only pages. */
 export async function updateSession(request: NextRequest) {

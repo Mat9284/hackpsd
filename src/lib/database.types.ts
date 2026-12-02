@@ -7,6 +7,8 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type SchematicFormatEnum = "litematic" | "schem" | "schematic" | "nbt";
 export type SchematicStatusEnum = "published" | "unlisted" | "removed";
 export type StorageProviderName = "supabase" | "s3" | "azure";
+export type ReportReasonEnum = "stolen" | "broken" | "inappropriate" | "spam" | "other";
+export type ReportStatusEnum = "open" | "resolved" | "dismissed";
 
 export type Database = {
   public: {
@@ -87,6 +89,7 @@ export type Database = {
           image_keys: string[];
           download_count: number;
           like_count: number;
+          comment_count: number;
           status: SchematicStatusEnum;
           search: unknown;
           created_at: string;
@@ -151,6 +154,72 @@ export type Database = {
           },
         ];
       };
+      comments: {
+        Row: { id: string; schematic_id: string; user_id: string; body: string; created_at: string };
+        Insert: { schematic_id: string; user_id: string; body: string };
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "comments_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "comments_schematic_id_fkey";
+            columns: ["schematic_id"];
+            isOneToOne: false;
+            referencedRelation: "schematics";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reports: {
+        Row: {
+          id: string;
+          schematic_id: string;
+          comment_id: string | null;
+          reporter_id: string;
+          reason: ReportReasonEnum;
+          details: string;
+          status: ReportStatusEnum;
+          resolved_by: string | null;
+          resolved_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          schematic_id: string;
+          comment_id?: string | null;
+          reporter_id: string;
+          reason: ReportReasonEnum;
+          details?: string;
+        };
+        Update: { status?: ReportStatusEnum; resolved_by?: string | null; resolved_at?: string | null };
+        Relationships: [
+          {
+            foreignKeyName: "reports_schematic_id_fkey";
+            columns: ["schematic_id"];
+            isOneToOne: false;
+            referencedRelation: "schematics";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reports_comment_id_fkey";
+            columns: ["comment_id"];
+            isOneToOne: false;
+            referencedRelation: "comments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reports_reporter_id_fkey";
+            columns: ["reporter_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       likes: {
         Row: { user_id: string; schematic_id: string; created_at: string };
         Insert: { user_id: string; schematic_id: string };
@@ -197,6 +266,8 @@ export type Database = {
     Enums: {
       schematic_format: SchematicFormatEnum;
       schematic_status: SchematicStatusEnum;
+      report_reason: ReportReasonEnum;
+      report_status: ReportStatusEnum;
     };
     CompositeTypes: { [_ in never]: never };
   };

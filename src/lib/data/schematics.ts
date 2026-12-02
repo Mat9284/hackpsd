@@ -19,6 +19,7 @@ export const TAGS = {
   one: (slug: string) => `schematic:${slug}`,
   user: (username: string) => `user:${username.toLowerCase()}`,
   categories: "categories",
+  comments: (schematicId: string) => `comments:${schematicId}`,
 };
 
 type Row = Database["public"]["Tables"]["schematics"]["Row"];
@@ -128,7 +129,7 @@ export async function getSchematic(slug: string): Promise<SchematicDetail | null
   const { data, error } = await getPublicSupabase()
     .from("schematics")
     .select(
-      `${CARD_COLUMNS}, description, volume, region_count, data_version, materials, original_author, file_name, file_size, file_sha256, model_key, updated_at`,
+      `${CARD_COLUMNS}, description, volume, region_count, data_version, materials, original_author, file_name, file_size, file_sha256, model_key, comment_count, updated_at`,
     )
     .eq("slug", slug)
     .neq("status", "removed")
@@ -149,6 +150,7 @@ export async function getSchematic(slug: string): Promise<SchematicDetail | null
     fileSize: r.file_size,
     sha256: r.file_sha256,
     imageUrls: (r.image_keys ?? []).map((k) => mediaUrl(k, r.storage_provider)!),
+    commentCount: r.comment_count ?? 0,
     previewUrl: mediaUrl(r.preview_key, r.storage_provider),
     modelUrl: mediaUrl(r.model_key, r.storage_provider),
     updatedAt: r.updated_at,
@@ -253,4 +255,72 @@ export async function getMoreFromOwner(ownerId: string, excludeId: string) {
     .limit(4);
   if (error) return [];
   return (data as unknown as CardRow[]).map(toCard);
+}
+
+export interface CommentData {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: OwnerSummary | null;
+}
+
+export async function getComments(schematicId: string): Promise<CommentData[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(TAGS.comments(schematicId));
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await getPublicSupabase()
+    .from("comments")
+    .select("id, body, created_at, author:profiles!comments_user_id_fkey(id, username, display_name, avatar_url)")
+    .eq("schematic_id", schematicId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw new Error(`Failed to load comments: ${error.message}`);
+  type Row = { id: string; body: string; created_at: string; author: CardRow["owner"] };
+  return (data as unknown as Row[]).map((c) => ({
+    id: c.id,
+    body: c.body,
+    createdAt: c.created_at,
+    author: toOwner(c.author),
+  }));
+}
+
+/** Schematic URLs per sitemap file (Google allows 50,000). */
+export const SITEMAP_PAGE_SIZE = 10_000;
+
+export async function getSitemapPageCount() {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(TAGS.all);
+  if (!isSupabaseConfigured()) return 0;
+  const { count, error } = await getPublicSupabase()
+    .from("schematics")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "published");
+  if (error) throw new Error(`Failed to count schematics: ${error.message}`);
+  return Math.ceil((count ?? 0) / SITEMAP_PAGE_SIZE);
+}
+
+export async function getSitemapPage(page: number) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag(TAGS.all);
+  if (!isSupabaseConfigured()) return [];
+  const supabase = getPublicSupabase();
+  const out: { slug: string; updated_at: string }[] = [];
+  const start = page * SITEMAP_PAGE_SIZE;
+  // PostgREST returns at most 1,000 rows per request.
+  for (let from = start; from < start + SITEMAP_PAGE_SIZE; from += 1000) {
+    const { data, error } = await supabase
+      .from("schematics")
+      .select("slug, updated_at")
+      .eq("status", "published")
+      .order("created_at", { ascending: true })
+      .order("id")
+      .range(from, Math.min(from + 999, start + SITEMAP_PAGE_SIZE - 1));
+    if (error) throw new Error(`Failed to load sitemap: ${error.message}`);
+    out.push(...data);
+    if (data.length < 1000) break;
+  }
+  return out;
 }
